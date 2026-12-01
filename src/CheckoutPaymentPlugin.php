@@ -32,6 +32,11 @@ class CheckoutPaymentPlugin implements Plugin
     public function register(Panel $panel): void
     {
         $panel
+            // Confirmações com SweetAlert2 disponíveis em qualquer página do painel.
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::BODY_END,
+                fn () => view('checkout-payment::partials.confirm'),
+            )
             ->routes(function () {
                 Route::get('/checkout/{cppCheckoutUuid?}', InternalCheckoutWizard::class)
                     ->name('checkout.external')

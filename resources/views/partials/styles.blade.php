@@ -186,3 +186,5 @@
     .cpp-table .cpp-empty-row { text-align: center; color: var(--cpp-soft); padding: 1.5rem; }
 </style>
 @endonce
+
+@include('checkout-payment::partials.confirm')

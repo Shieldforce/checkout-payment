@@ -1,3 +1,5 @@
+@include('checkout-payment::partials.confirm')
+
 <div class="space-y-4">
     <p style="text-align: center;color: red;font-size: 14pt;">
         {{ $message ?? 'Nenhum resultado!' }}
@@ -17,8 +19,12 @@
             <div style="text-align:center;">
                 <button
                     type="button"
-                    wire:click="tentarNovamente('{{ $recordId }}')"
-                    wire:confirm="Se já existir uma cobrança ativa pra esse checkout, ela será cancelada e substituída por uma nova. Confirma?"
+                    x-data
+                    x-on:click="cppConfirm({
+                        title: 'Gerar a cobrança de novo?',
+                        text: 'Se já existir uma cobrança ativa para este checkout, ela será cancelada e substituída.',
+                        confirmText: 'Gerar de novo',
+                    }).then(ok => ok && $wire.tentarNovamente(@js($recordId)))"
                     wire:loading.attr="disabled"
                     style="background:#16a34a;color:white;border-radius:5px;padding:8px 16px;"
                 >
