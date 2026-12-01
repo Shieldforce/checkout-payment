@@ -17,6 +17,12 @@ class CheckoutPaymentPlugin implements Plugin
 
     public string $labelGroupSidebar = 'Checkout Payment';
 
+    /**
+     * Cor de destaque do checkout (paleta do Filament, ex.: Color::Orange, ou hex).
+     * Sem cor definida, o checkout usa a cor primária do painel onde está instalado.
+     */
+    protected array|string|null $color = null;
+
     public function getId(): string
     {
         return 'checkout-payment';
@@ -44,6 +50,7 @@ class CheckoutPaymentPlugin implements Plugin
     {
         config()->set('checkout-payment.sidebar_group', $this->labelGroupSidebar);
         config()->set('checkout-payment.type_gateway', $this->typeGateway);
+        config()->set('checkout-payment.palette', $this->getColor());
     }
 
     public static function make(): static
@@ -78,5 +85,24 @@ class CheckoutPaymentPlugin implements Plugin
     public function getLabelGroupSidebar()
     {
         return $this->labelGroupSidebar;
+    }
+
+    public function color(array|string $color): static
+    {
+        $this->color = $color;
+
+        return $this;
+    }
+
+    /**
+     * @return array<int, string>|null  tons 50..950 em "r, g, b"
+     */
+    public function getColor(): ?array
+    {
+        if (is_string($this->color)) {
+            return \Filament\Support\Colors\Color::hex($this->color);
+        }
+
+        return $this->color;
     }
 }

@@ -1,274 +1,189 @@
 @php
     $statusFinalizado = \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::finalizado->value;
+    $isPaid = $this->statusCheckout == $statusFinalizado;
+    // Links e botões seguem o status gravado no checkout (mesma regra de antes).
+    $checkoutPaid = $this->checkout->status == $statusFinalizado;
 
-    $statusClass = match ($this->statusCheckout) {
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::finalizado->value =>
-            'bg-green-100 text-green-700 dark:bg-green-700 dark:text-green-100',
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::pendente->value =>
-            'bg-orange-100 text-orange-700 dark:bg-orange-700 dark:text-orange-100',
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::perdido->value,
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::rejeitado->value,
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::erro->value =>
-            'bg-red-100 text-red text-red-700 dark:bg-red-700 dark:text-red-100',
-        default => '',
+    [$statusText, $statusClass, $statusIcon] = match ($this->statusCheckout) {
+        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::finalizado->value => ['Pagamento aprovado', 'cpp-ok', 'heroicon-o-check'],
+        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::pendente->value => ['Aguardando pagamento', 'cpp-wait', 'heroicon-o-clock'],
+        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::perdido->value => ['Pagamento recusado', 'cpp-bad', 'heroicon-o-x-mark'],
+        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::erro->value => ['Pagamento com erro', 'cpp-bad', 'heroicon-o-exclamation-triangle'],
+        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::rejeitado->value => ['Pagamento rejeitado', 'cpp-bad', 'heroicon-o-x-mark'],
+        default => ['', 'cpp-wait', 'heroicon-o-clock'],
     };
 
-    $statusText = match ($this->statusCheckout) {
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::finalizado->value => 'Pagamento Aprovado',
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::pendente->value => 'Aguardando Pagamento...',
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::perdido->value => 'Pagamento recusado',
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::erro->value => 'Pagamento com erro',
-        \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::rejeitado->value => 'Pagamento rejeitado',
-        default => '',
+    $iconBg = match ($statusClass) {
+        'cpp-ok' => '#16a34a',
+        'cpp-bad' => '#dc2626',
+        default => 'rgb(var(--cpp-500))',
     };
+
+    $methodLabel = $this->checkout->method_checked
+        ? \Shieldforce\CheckoutPayment\Enums\MethodPaymentEnum::from($this->checkout->method_checked)->label()
+        : 'Ainda não escolhida';
 @endphp
 
-<div
-    class="flex flex-col md:flex-row items-stretch justify-center min-h-[60vh] bg-white dark:bg-gray-800 shadow rounded-xl overflow-hidden">
+@include('checkout-payment::partials.styles')
 
-    {{-- Coluna da esquerda (imagem e loading) --}}
-    <div
-        class="flex flex-col items-center justify-center w-full md:w-1/2 bg-gray-50 dark:bg-gray-900 p-8 border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-700">
-        @if($this->statusCheckout != \Shieldforce\CheckoutPayment\Enums\StatusCheckoutEnum::finalizado->value)
-            <div class="flex flex-col items-center space-y-4">
-                <img
-                    src="{{ asset("/images/loading_2.gif") }}"
-                    alt="Aguardando pagamento" class="w-40 h-40 object-contain">
-            </div>
-        @else
-            <div class="flex flex-col items-center space-y-4">
-                <img width="150" height="150"
-                     src="https://cdn3d.iconscout.com/3d/premium/thumb/aprovado-3d-icon-png-download-11933264.png"
-                     alt="Pagamento aprovado" class="w-40 h-40 object-contain">
-            </div>
-        @endif
-    </div>
+<div class="cpp">
+    <div class="cpp-status">
+        <div class="cpp-status-hero">
+            @if ($isPaid)
+                <div class="cpp-status-icon" style="background: {{ $iconBg }};">
+                    <x-heroicon-o-check />
+                </div>
+            @elseif ($statusClass === 'cpp-bad')
+                <div class="cpp-status-icon" style="background: {{ $iconBg }};">
+                    <x-dynamic-component :component="$statusIcon" />
+                </div>
+            @else
+                <div class="cpp-spinner" style="width: 4.5rem; height: 4.5rem;" role="status"></div>
+            @endif
 
-    {{-- Coluna da direita (resumo) --}}
-    <div class="flex flex-col justify-left w-full md:w-1/2 p-8" style="border-left: 1px dashed #cecece; padding: 30px;">
+            @if ($statusText)
+                <h3>{{ $statusText }}</h3>
+            @endif
 
-        <h2 class="text-2xl font-bold mb-6 text-left md:text-left text-gray-900 dark:text-gray-100">Resumo do
-            Pedido</h2>
-
-        <hr class="border-gray-300 dark:border-gray-600 mb-4">
-
-        <div class="space-y-3 text-gray-700 dark:text-gray-300 text-base">
-            <p><strong>Cliente:</strong> {{ $this->step2->first_name ?? "" }} {{ $this->step2->last_name ?? ""  }}</p>
-            <p><strong>Email:</strong> {{ $this->step2->email ?? "" }}</p>
-            <p>
-                <strong>Valor:</strong>
-                R$ {{ isset($this->checkout->total_price)
-                    ? number_format($this->checkout->total_price ?? 0, 2, ',', '.')
-                    : "..." }}
-            </p>
-            <p>
-                <strong>Forma de Pagamento:</strong>
-                {{
-                    $this->checkout->method_checked
-                    ? \Shieldforce\CheckoutPayment\Enums\MethodPaymentEnum::from(
-                        $this->checkout->method_checked
-                    )->label()
-                    : "Múltiplos métodos escolhidos!"
-                 }}
+            <p class="cpp-muted" style="max-width: 32ch; margin: 0;">
+                @if ($isPaid)
+                    Tudo certo! O pagamento foi confirmado.
+                @elseif ($statusClass === 'cpp-bad')
+                    Tente outra forma de pagamento abaixo.
+                @else
+                    Assim que o pagamento for confirmado, esta tela atualiza sozinha.
+                @endif
             </p>
         </div>
 
-        {{-- Status atual --}}
-        <div class="mt-8 text-left md:text-left mt-3">
-            <span
-                class="px-5 py-2 rounded-full text-sm font-semibold {{ $statusClass }}"
-            >
-                {{ $statusText }}
-            </span>
-        </div>
+        <div class="cpp-summary">
+            <h3>Resumo do pedido</h3>
+            <dl>
+                <div>
+                    <dt>Cliente</dt>
+                    <dd>{{ $this->step2->first_name ?? '' }} {{ $this->step2->last_name ?? '' }}</dd>
+                </div>
+                <div>
+                    <dt>E-mail</dt>
+                    <dd>{{ $this->step2->email ?? '' }}</dd>
+                </div>
+                <div>
+                    <dt>Forma de pagamento</dt>
+                    <dd>{{ $methodLabel }}</dd>
+                </div>
+                <div>
+                    <dt>Situação</dt>
+                    <dd><span class="cpp-pill {{ $statusClass }}">{{ $statusText ?: '-' }}</span></dd>
+                </div>
+                <div class="cpp-total">
+                    <dt>Valor</dt>
+                    <dd>
+                        R$ {{ isset($this->checkout->total_price)
+                            ? number_format($this->checkout->total_price ?? 0, 2, ',', '.')
+                            : '...' }}
+                    </dd>
+                </div>
+            </dl>
 
-        @if($this->checkout->last_payment_error)
-            <div class="mt-4 p-4 rounded-lg bg-red-50 border border-red-200 dark:bg-red-900/30 dark:border-red-700">
-                <p class="text-sm font-semibold text-red-700 dark:text-red-200">
-                    Não foi possível gerar o pagamento
-                </p>
-                <p class="text-sm text-red-600 dark:text-red-300 mt-1">
+            @if ($this->checkout->last_payment_error)
+                <div class="cpp-alert">
+                    <strong>Não foi possível gerar o pagamento</strong>
                     {{ $this->checkout->last_payment_error }}
-                </p>
-            </div>
-        @endif
+                </div>
+            @endif
 
-        {{--
-            Mostra o boleto/pix já gerado mesmo sem registro no histórico de tentativas
-            (checkouts antigos, de antes da tabela cpp_checkout_sicoob_attempts existir,
-            nunca aparecem lá mas têm o link salvo em step4 normalmente).
-        --}}
-        @if($this->checkout->status != $statusFinalizado && ($this->step4?->url_billet ?? null))
-            <div class="mt-4">
-                <a
-                    href="{{ $this->step4->url_billet }}"
-                    target="_blank"
-                    class="inline-block px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg shadow hover:bg-blue-700 transition"
-                    style="background: darkblue;color: white;padding: 10px;border-radius: 5px;"
-                >
-                    Ver boleto gerado
-                </a>
+            {{--
+                Mostra o boleto/pix já gerado mesmo sem registro no histórico de tentativas
+                (checkouts antigos, de antes da tabela cpp_checkout_sicoob_attempts existir,
+                nunca aparecem lá mas têm o link salvo em step4 normalmente).
+            --}}
+            <div class="cpp-actions">
+                @if (! $checkoutPaid && ($this->step4?->url_billet ?? null))
+                    <a href="{{ $this->step4->url_billet }}" target="_blank" rel="noopener" class="cpp-btn cpp-btn-primary">
+                        <x-heroicon-o-document-text /> Ver boleto gerado
+                    </a>
+                @elseif (! $checkoutPaid && ($this->step4?->url_qrcode ?? null))
+                    <a href="{{ $this->step4->url_qrcode }}" target="_blank" rel="noopener" class="cpp-btn cpp-btn-primary">
+                        <x-heroicon-o-qr-code /> Ver Pix gerado
+                    </a>
+                @endif
+
+                @if ($this->checkout->status != $statusFinalizado)
+                    <button type="button" class="cpp-btn cpp-btn-ghost" wire:click="$dispatch('choose-other-method')">
+                        <x-heroicon-o-arrow-path /> Escolher outro método
+                    </button>
+                @endif
             </div>
-        @elseif($this->checkout->status != $statusFinalizado && ($this->step4?->url_qrcode ?? null))
-            <div class="mt-4">
-                <a
-                    href="{{ $this->step4->url_qrcode }}"
-                    target="_blank"
-                    class="inline-block px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg shadow hover:bg-blue-700 transition"
-                    style="background: darkblue;color: white;padding: 10px;border-radius: 5px;"
-                >
-                    Ver Pix gerado
-                </a>
-            </div>
-        @endif
+        </div>
     </div>
 
     {{-- Atualização automática --}}
-    @if(isset($this->checkout->startOnStep) && $this->checkout->startOnStep == 5)
+    @if (isset($this->checkout->startOnStep) && $this->checkout->startOnStep == 5)
         <div wire:poll.30s="refreshStatusCheckout"></div>
     @endif
-</div>
 
-{{--@if(isset($this->attempts) && count($this->attempts) > 0)--}}
-<br>
-<br>
-<hr class="my-8 mt-5 border-gray-300 dark:border-gray-600">
+    <section class="cpp-history">
+        <div class="cpp-history-head">
+            <h3>Tentativas de pagamento</h3>
+        </div>
 
-<div class="mt-8 w-full max-w-full">
-    <br>
-    <div class="flex items-center justify-between mb-4">
-        <h3 class="text-xl font-semibold text-left dark:text-gray-200">
-            Histórico de Tentativas de Pagamento
-        </h3>
-        @if($this->checkout->status != $statusFinalizado)
-            <button
-                class="
-                    px-4
-                    py-2
-                    bg-blue-600
-                    text-white
-                    text-sm
-                    font-medium
-                    rounded-lg
-                    shadow
-                    hover:bg-blue-700
-                    transition
-                "
-                style="background: darkcyan;color: white;padding: 10px;border-radius: 5px;"
-                type="button"
-                wire:click="$dispatch('choose-other-method')"
-            >
-                Escolher outro método
-            </button>
-        @endif
-    </div>
-
-    <div class="overflow-x-auto w-full max-w-full rounded-lg shadow border border-gray-200 dark:border-gray-700">
-        <table class="w-full table-fixed divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-800">
-            <tr>
-                <th
-                    style="width: 20%;"
-                    class="w-1/12 px-6 py-3 text-left text-sm font-medium text-gray-600 dark:text-gray-300"
-                >
-                    #
-                </th>
-                <th
-                    style="width: 20%;"
-                    class="w-3/12 px-6 py-3 text-left text-sm font-medium text-gray-600 dark:text-gray-300"
-                >
-                    Forma
-                </th>
-                <th
-                    style="width: 20%;"
-                    class="w-4/12 px-6 py-3 text-left text-sm font-medium text-gray-600 dark:text-gray-300"
-                >
-                    Status
-                </th>
-                <th
-                    style="width: 20%;"
-                    class="w-4/12 px-6 py-3 text-left text-sm font-medium text-gray-600 dark:text-gray-300"
-                >
-                    Data
-                </th>
-                <th
-                    style="width: 20%;"
-                    class="w-3/12 px-6 py-3 text-left text-sm font-medium text-gray-600 dark:text-gray-300"
-                >
-                    Ação
-                </th>
-            </tr>
-            </thead>
-            <tbody class="bg-white divide-y divide-gray-100 dark:bg-gray-900 dark:divide-gray-700">
-            @forelse($this->attempts as $i => $attempt)
+        <div class="cpp-table-wrap">
+            <table class="cpp-table">
+                <thead>
                 <tr>
-                    <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-200">{{ $i+1 }}</td>
-                    <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-200">
-                        @php
-                            $methodLabel = match(strtolower($attempt['method'] ?? '')) {
-                                'bolbradesco' => 'Boleto',
-                                'bolsicoob' => 'Boleto/Pix (Sicoob)',
-                                default => ucfirst($attempt['method'] ?? '-'),
-                            };
-                        @endphp
-                        {{ $methodLabel }}
-                    </td>
-                    <td class="px-6 py-4 text-sm">
-                                <span class="px-3 py-1 rounded-full text-xs font-semibold
-                                    @if(($attempt['status'] ?? '') === 'approved') bg-green-100 text-green-700 dark:bg-green-700 dark:text-green-100
-                                    @elseif(($attempt['status'] ?? '') === 'rejected') bg-red-100 text-red-700 dark:bg-red-700 dark:text-red-100
-                                    @else bg-orange-100 text-orange-700 dark:bg-orange-700 dark:text-orange-100 @endif">
-                                    {{ ucfirst($attempt['status'] ?? '-') }}
-                                </span>
-                    </td>
-                    <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
-                        {{ isset($attempt['data']['date_created'])
-                            ? \Carbon\Carbon::parse($attempt['data']['date_created'])->format('d/m/Y H:i')
-                            : '-' }}
-                    </td>
-                    <td class="px-6 py-4 text-sm">
-                        @if(
-                            $this->checkout->status != $statusFinalizado &&
-                            isset($attempt['data']['point_of_interaction']["transaction_data"]["ticket_url"]) &&
-                            in_array(strtolower($attempt['method']), ['pix'])
-                        )
-                            <a
-                                href="{{ $attempt['data']['point_of_interaction']["transaction_data"]["ticket_url"] }}"
-                                target="_blank"
-                                class="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition"
-                                style="background: darkblue;color: white;padding: 10px;border-radius: 5px;"
-                            >
-                                Ir para pagamento
-                            </a>
-                        @elseif(
-                            $this->checkout->status != $statusFinalizado &&
-                            isset($attempt["data"]["transaction_details"]["external_resource_url"]) &&
-                            in_array(strtolower($attempt['method']), ['bolbradesco', 'bolsicoob'])
-                        )
-                            <a
-                                href="{{ $attempt["data"]["transaction_details"]["external_resource_url"] }}"
-                                target="_blank"
-                                class="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition"
-                                style="background: darkblue;color: white;padding: 10px;border-radius: 5px;"
-                            >
-                                Ir para pagamento
-                            </a>
-                        @else
-                            -
-                        @endif
-                    </td>
+                    <th>#</th>
+                    <th>Forma</th>
+                    <th>Situação</th>
+                    <th>Data</th>
+                    <th>Ação</th>
                 </tr>
-            @empty
-                <tr>
-                    <td colspan="5" class="text-center text-gray-500 dark:text-gray-400 py-6">
-                        Nenhuma tentativa de pagamento encontrada.
-                    </td>
-                </tr>
-            @endforelse
+                </thead>
+                <tbody>
+                @forelse ($this->attempts as $i => $attempt)
+                    @php
+                        $attemptMethod = match (strtolower($attempt['method'] ?? '')) {
+                            'bolbradesco' => 'Boleto',
+                            'bolsicoob' => 'Boleto/Pix (Sicoob)',
+                            default => ucfirst($attempt['method'] ?? '-'),
+                        };
+                        $attemptClass = match ($attempt['status'] ?? '') {
+                            'approved' => 'cpp-ok',
+                            'rejected' => 'cpp-bad',
+                            default => 'cpp-wait',
+                        };
+                        $payUrl = null;
+                        if (! $checkoutPaid && in_array(strtolower($attempt['method'] ?? ''), ['pix'])) {
+                            $payUrl = $attempt['data']['point_of_interaction']['transaction_data']['ticket_url'] ?? null;
+                        } elseif (! $checkoutPaid && in_array(strtolower($attempt['method'] ?? ''), ['bolbradesco', 'bolsicoob'])) {
+                            $payUrl = $attempt['data']['transaction_details']['external_resource_url'] ?? null;
+                        }
+                    @endphp
+                    <tr>
+                        <td>{{ $i + 1 }}</td>
+                        <td>{{ $attemptMethod }}</td>
+                        <td><span class="cpp-pill {{ $attemptClass }}">{{ ucfirst($attempt['status'] ?? '-') }}</span></td>
+                        <td class="cpp-muted">
+                            {{ isset($attempt['data']['date_created'])
+                                ? \Carbon\Carbon::parse($attempt['data']['date_created'])->format('d/m/Y H:i')
+                                : '-' }}
+                        </td>
+                        <td>
+                            @if ($payUrl)
+                                <a href="{{ $payUrl }}" target="_blank" rel="noopener" class="cpp-btn cpp-btn-ghost" style="padding: .4rem .75rem;">
+                                    Ir para pagamento
+                                </a>
+                            @else
+                                -
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="5" class="cpp-empty-row">Nenhuma tentativa de pagamento ainda.</td>
+                    </tr>
+                @endforelse
                 </tbody>
             </table>
         </div>
-    </div>
-
-{{--@endif--}}
-
+    </section>
+</div>

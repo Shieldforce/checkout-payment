@@ -1,31 +1,24 @@
-<div class="flex flex-col items-center justify-center">
-    @php
-        $billetUrl = $this->url_billet ?? $this->step4->url_billet ?? null;
-    @endphp
+@php
+    $billetUrl = $this->url_billet ?? $this->step4->url_billet ?? null;
+@endphp
 
-    @if($billetUrl)
-        <iframe
-            src="{{ $this->url_billet ?? $this->step4->url_billet ?? null }}"
-            class="w-full min-h-screen rounded-lg border border-gray-300 dark:border-white/30 shadow-md">
-        </iframe>
+@include('checkout-payment::partials.styles')
 
-        {{--<iframe
-            src="https://docs.google.com/viewer?embedded=true&url={{ urlencode($billetUrl) }}"
-            class="w-full min-h-screen rounded-lg border border-gray-300 dark:border-white/30 shadow-md"
-        ></iframe>--}}
-
-        <a href="{{ $billetUrl }}" target="_blank"
-           class="mt-3 text-blue-600 dark:text-blue-400 underline">
-            Baixar boleto em PDF
-        </a>
+<div class="cpp">
+    @if ($billetUrl)
+        <div class="cpp-actions" style="justify-content: space-between; align-items: center; margin: 0 0 .9rem;">
+            <div class="cpp-box-head" style="justify-content: flex-start;"><x-heroicon-o-document-text /> Seu boleto</div>
+            <a href="{{ $billetUrl }}" target="_blank" rel="noopener" class="cpp-btn cpp-btn-primary">
+                <x-heroicon-o-arrow-down-tray />
+                Baixar boleto em PDF
+            </a>
+        </div>
+        <iframe src="{{ $billetUrl }}" class="cpp-billet-frame" title="Boleto"></iframe>
     @else
-        <img
-            src="{{ asset("/images/loading_2.gif") }}"
-            alt="PIX Logo"
-            width="150"
-            height="150"
-            class="w-[120px] h-[120px] object-contain"
-        />
-        <p class="text-gray-500">Aguardando para gerar o boleto ...</p>
+        <div class="cpp-box">
+            <div class="cpp-box-head"><x-heroicon-o-document-text /> Pagar com boleto</div>
+            <div class="cpp-spinner" role="status" aria-label="Gerando boleto"></div>
+            <p class="cpp-muted">Gerando o boleto...</p>
+        </div>
     @endif
 </div>

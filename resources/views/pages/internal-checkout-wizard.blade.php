@@ -1,7 +1,11 @@
 <x-filament::page>
-    <form id="form-checkout-wizard">
-        {{ $this->form }}
-    </form>
+    @include('checkout-payment::partials.styles')
+
+    <div class="cpp">
+        <form id="form-checkout-wizard">
+            {{ $this->form }}
+        </form>
+    </div>
 </x-filament::page>
 
 @if($this->cppGateways->field_1)
