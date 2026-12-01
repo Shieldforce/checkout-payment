@@ -4,6 +4,7 @@ namespace Shieldforce\CheckoutPayment;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Support\Colors\Color;
 use Illuminate\Support\Facades\Route;
 use Shieldforce\CheckoutPayment\Enums\TypeGatewayEnum;
 use Shieldforce\CheckoutPayment\Pages\CPPGatewaysPage;
@@ -21,7 +22,7 @@ class CheckoutPaymentPlugin implements Plugin
      * Cor de destaque do checkout (paleta do Filament, ex.: Color::Orange, ou hex).
      * Sem cor definida, o checkout usa a cor primária do painel onde está instalado.
      */
-    protected array|string|null $color = null;
+    protected array | string | null $color = null;
 
     public function getId(): string
     {
@@ -87,7 +88,7 @@ class CheckoutPaymentPlugin implements Plugin
         return $this->labelGroupSidebar;
     }
 
-    public function color(array|string $color): static
+    public function color(array | string $color): static
     {
         $this->color = $color;
 
@@ -95,12 +96,12 @@ class CheckoutPaymentPlugin implements Plugin
     }
 
     /**
-     * @return array<int, string>|null  tons 50..950 em "r, g, b"
+     * @return array<int, string>|null tons 50..950 em "r, g, b"
      */
     public function getColor(): ?array
     {
         if (is_string($this->color)) {
-            return \Filament\Support\Colors\Color::hex($this->color);
+            return Color::hex($this->color);
         }
 
         return $this->color;
