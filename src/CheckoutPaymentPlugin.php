@@ -5,6 +5,7 @@ namespace Shieldforce\CheckoutPayment;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Route;
 use Shieldforce\CheckoutPayment\Enums\TypeGatewayEnum;
 use Shieldforce\CheckoutPayment\Pages\CPPGatewaysPage;
@@ -34,7 +35,7 @@ class CheckoutPaymentPlugin implements Plugin
         $panel
             // Confirmações com SweetAlert2 disponíveis em qualquer página do painel.
             ->renderHook(
-                \Filament\View\PanelsRenderHook::BODY_END,
+                PanelsRenderHook::BODY_END,
                 fn () => view('checkout-payment::partials.confirm'),
             )
             ->routes(function () {
