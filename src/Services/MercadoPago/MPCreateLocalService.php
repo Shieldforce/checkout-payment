@@ -74,6 +74,7 @@ class MPCreateLocalService
             'due_date' => $this->dateOfExpiration,
             'document' => $this->step2->document,
             'document_type' => TypePeopleEnum::from($this->step2->people_type)->mpLabel(),
+            'phone' => $this->step2->phone_number ?? null,
             'address' => [
                 'zip_code' => $this->step3->zipcode ?? null,
                 'city' => $this->step3->city ?? null,
@@ -121,7 +122,8 @@ class MPCreateLocalService
             due_date: $this->data['due_date'],
             document: $this->data['document'],
             document_type: $this->data['document_type'],
-            address: $this->data['address']
+            address: $this->data['address'],
+            phone: $this->data['phone']
         );
 
         logger($return);
@@ -157,7 +159,8 @@ class MPCreateLocalService
             // via só "Aguardando Pagamento..." pra sempre, sem saber o motivo real.
             $this->checkout->update([
                 'last_payment_error' => '[Mercado Pago] Boleto não gerado. Status retornado: '
-                    . ($return['status'] ?? 'desconhecido'),
+                    . ($return['status'] ?? 'desconhecido')
+                    . $this->statusDetailLabel($return['data']['status_detail'] ?? null),
             ]);
 
             // O boleto anterior (se havia) já foi cancelado acima -> sem limpar o link, o checkout
@@ -178,6 +181,26 @@ class MPCreateLocalService
         }
 
         return $return;
+    }
+
+    /**
+     * Explica o status_detail da MP na mensagem do checkout (o "rejected" sozinho não diz
+     * ao operador que foi o antifraude e que insistir não adianta).
+     */
+    protected function statusDetailLabel(?string $detail): string
+    {
+        if (empty($detail)) {
+            return '';
+        }
+
+        $label = match ($detail) {
+            'rejected_high_risk' => 'recusado pelo antifraude do Mercado Pago; revise telefone e nome do pagador '
+                . 'ou use outro método — novas tentativas seguidas não resolvem',
+            'rejected_by_regulations' => 'recusado por regras regulatórias do Mercado Pago',
+            default => null,
+        };
+
+        return ' (' . $detail . ($label ? ' — ' . $label : '') . ')';
     }
 
     public function pix()

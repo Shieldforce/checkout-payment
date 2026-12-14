@@ -131,10 +131,21 @@ class MercadoPagoService
         $due_date,
         $document,
         $document_type,
-        $address
+        $address,
+        $phone = null
     ) {
         try {
             $client = new PaymentClient;
+
+            // Telefone vazio/'0' não vai para a MP: mandar um número inválido pesa mais no
+            // antifraude do que não mandar nada.
+            $phoneDigits = preg_replace('/\D/', '', (string) $phone);
+            if (strlen($phoneDigits) >= 12 && str_starts_with($phoneDigits, '55')) {
+                $phoneDigits = substr($phoneDigits, 2);
+            }
+            $payerPhone = strlen($phoneDigits) >= 10
+                ? ['area_code' => substr($phoneDigits, 0, 2), 'number' => substr($phoneDigits, 2)]
+                : null;
 
             $payment = $client->create([
                 'transaction_amount' => $value,
@@ -157,7 +168,7 @@ class MercadoPagoService
                         'neighborhood' => isset($address['neighborhood']) ? trim($address['neighborhood']) : null,
                         'federal_unit' => isset($address['federal_unit']) ? trim($address['federal_unit']) : 'RJ',
                     ],
-                ],
+                ] + ($payerPhone ? ['phone' => $payerPhone] : []),
                 'date_of_expiration' => $due_date,
             ]);
 
